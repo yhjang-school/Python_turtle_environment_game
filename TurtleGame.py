@@ -45,7 +45,9 @@ pen.penup()
 
 # ---------------- 게임 변수 ----------------
 score = 0
-
+lives = MAX_LIVES
+playing = True    # 게임이 진행 중이면 True
+obstacles = []    # 장애물 거북이를 담는 리스트
 
 # 거북이 t를 플레이어와 떨어진 무작위 위치로 옮긴다
 def move_random(t):
@@ -57,12 +59,22 @@ def move_random(t):
     t.goto(x, y)
 
 
-# 점수를 화면 위쪽에 쓴다
+# 장애물을 1개 만든다
+def make_obstacle():
+    ob = turtle.Turtle()
+    ob.shape("square")
+    ob.color("red")
+    ob.penup()
+    move_random(ob)
+    obstacles.append(ob)
+
+
+# 점수와 목숨을 화면 위쪽에 쓴다
 def show_score():
     pen.clear()
     pen.color("white")
     pen.goto(0, HEIGHT // 2 - 40)
-    pen.write("점수: " + str(score),
+    pen.write("점수: " + str(score) + "    목숨: " + str(lives),
               align="center", font=("Arial", 16, "bold"))
 
 
@@ -83,9 +95,37 @@ def go_right():
     player.setheading(0)
 
 
+# 게임을 처음 상태로 만들고 시작한다
+def start_game():
+    global score, lives, playing
+
+    # 이전 게임의 장애물을 모두 지운다
+    for ob in obstacles:
+        ob.hideturtle()
+    obstacles.clear()
+
+    score = 0
+    lives = MAX_LIVES
+    playing = True
+
+    player.goto(0, 0)
+    player.setheading(0)
+    move_random(food)
+    for i in range(START_OBSTACLES):
+        make_obstacle()
+    show_score()
+    play()
+
+
+# 게임이 끝난 뒤 스페이스바를 누르면 다시 시작한다
+def restart():
+    if not playing:
+        start_game()
+
+
 # 게임을 진행하는 함수 (FRAME_MS마다 반복해서 실행된다)
 def play():
-    global score
+    global score, lives, playing
 
     # 플레이어 이동
     player.forward(SPEED)
@@ -100,14 +140,35 @@ def play():
     if player.ycor() < -LIMIT:
         player.sety(-LIMIT)
 
-    # 먹이를 먹으면 점수가 오른다
+    # 먹이를 먹으면 점수가 오르고 장애물이 1개 늘어난다
     if player.distance(food) < HIT_DISTANCE:
         score = score + 1
         move_random(food)
+        make_obstacle()
         show_score()
 
+    # 장애물을 하나씩 확인한다
+    for i in range(len(obstacles)):
+        ob = obstacles[i]
+
+        # 장애물에 닿으면 목숨이 줄고, 그 장애물은 다른 곳으로 옮긴다
+        if player.distance(ob) < HIT_DISTANCE:
+            lives = lives - 1
+            move_random(ob)
+            show_score()
+
     screen.update()
-    screen.ontimer(play, FRAME_MS)
+
+    # 목숨이 남아 있으면 계속하고, 없으면 게임을 끝낸다
+    if lives > 0:
+        screen.ontimer(play, FRAME_MS)
+    else:
+        playing = False
+        pen.goto(0, -20)
+        pen.color("yellow")
+        pen.write("GAME OVER\n스페이스바: 다시 시작",
+                  align="center", font=("Arial", 22, "bold"))
+        screen.update()
 
 
 # ---------------- 키 입력 ----------------
@@ -116,9 +177,8 @@ screen.onkeypress(go_up, "Up")
 screen.onkeypress(go_down, "Down")
 screen.onkeypress(go_left, "Left")
 screen.onkeypress(go_right, "Right")
+screen.onkeypress(restart, "space")
 
 # ---------------- 게임 시작 ----------------
-move_random(food)
-show_score()
-play()
+start_game()
 screen.mainloop()
