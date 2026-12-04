@@ -2,6 +2,7 @@
 터틀 먹이 먹기 게임
 - 방향키로 거북이를 움직인다 (누른 방향으로 계속 이동)
 - 초록 먹이를 먹으면 +1점, 먹을 때마다 장애물이 1개씩 늘어난다
+- 빨간 장애물은 화면 안을 돌아다니며 벽에 닿으면 튕긴다
 - 빨간 장애물에 닿으면 목숨 -1, 목숨 3개가 모두 없어지면 게임 종료
 - 게임 종료 후 스페이스바를 누르면 다시 시작
 """
@@ -14,6 +15,7 @@ WIDTH, HEIGHT = 600, 600      # 화면 크기
 LIMIT = 270                   # 거북이가 움직일 수 있는 범위 (-270 ~ 270)
 SPEED = 4                     # 한 프레임에 움직이는 거리
 START_OBSTACLES = 5           # 시작할 때 장애물 개수
+OBSTACLE_SPEED = 2            # 장애물이 한 프레임에 움직이는 최대 거리
 MAX_LIVES = 3                 # 목숨 개수
 HIT_DISTANCE = 20             # 이 거리 안으로 들어오면 닿은 것으로 판정
 SAFE_DISTANCE = 80            # 먹이/장애물이 플레이어 근처에 생기지 않게 하는 거리
@@ -48,6 +50,9 @@ score = 0
 lives = MAX_LIVES
 playing = True    # 게임이 진행 중이면 True
 obstacles = []    # 장애물 거북이를 담는 리스트
+dx_list = []      # 장애물마다 x 방향으로 움직이는 거리
+dy_list = []      # 장애물마다 y 방향으로 움직이는 거리
+
 
 # 거북이 t를 플레이어와 떨어진 무작위 위치로 옮긴다
 def move_random(t):
@@ -67,6 +72,8 @@ def make_obstacle():
     ob.penup()
     move_random(ob)
     obstacles.append(ob)
+    dx_list.append(random.randint(1, OBSTACLE_SPEED) * random.choice([-1, 1]))
+    dy_list.append(random.randint(1, OBSTACLE_SPEED) * random.choice([-1, 1]))
 
 
 # 점수와 목숨을 화면 위쪽에 쓴다
@@ -103,6 +110,8 @@ def start_game():
     for ob in obstacles:
         ob.hideturtle()
     obstacles.clear()
+    dx_list.clear()
+    dy_list.clear()
 
     score = 0
     lives = MAX_LIVES
@@ -147,9 +156,16 @@ def play():
         make_obstacle()
         show_score()
 
-    # 장애물을 하나씩 확인한다
+    # 장애물을 하나씩 움직인다
     for i in range(len(obstacles)):
         ob = obstacles[i]
+        ob.goto(ob.xcor() + dx_list[i], ob.ycor() + dy_list[i])
+
+        # 벽에 닿으면 반대 방향으로 튕긴다 (위쪽은 점수판 자리를 비워 둔다)
+        if ob.xcor() > LIMIT or ob.xcor() < -LIMIT:
+            dx_list[i] = -dx_list[i]
+        if ob.ycor() > LIMIT - 40 or ob.ycor() < -LIMIT:
+            dy_list[i] = -dy_list[i]
 
         # 장애물에 닿으면 목숨이 줄고, 그 장애물은 다른 곳으로 옮긴다
         if player.distance(ob) < HIT_DISTANCE:
